@@ -1,0 +1,12 @@
+.env
+.env.*
+
+credentials.json
+token.json
+*.credentials.json
+
+*.log
+*.tmp
+
+.DS_Store
+Thumbs.db

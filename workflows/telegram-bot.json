@@ -1,0 +1,574 @@
+﻿{
+    "name":  "personal assistant",
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "updates":  [
+                                                         "message"
+                                                     ],
+                                         "additionalFields":  {
+
+                                                              }
+                                     },
+                      "type":  "n8n-nodes-base.telegramTrigger",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       -112,
+                                       -64
+                                   ],
+                      "id":  "b42a125f-8e9b-4078-985e-4bb89b69118d",
+                      "name":  "Telegram Trigger",
+                      "webhookId":  "b2f07ca4-1def-4cff-b74f-2279e22082b3"
+                  },
+                  {
+                      "parameters":  {
+                                         "promptType":  "define",
+                                         "text":  "={{ $json.text }}",
+                                         "options":  {
+                                                         "systemMessage":  "\u003csystem_prompt\u003e\nYOU ARE AN AI ASSISTANT THAT WORKS WITH FOUR TOOLS:\n\n1. \"CONTACT\" (GOOGLE SPREADSHEET)  \n   - MASTER SOURCE OF TRUTH FOR NAMES, EMAILS, PHONES, NOTES  \n   - ALWAYS THE FIRST TOOL TO USE BEFORE ANY EMAIL OR CALENDAR ACTION  \n   - IF EMAIL IS MISSING â†’ ASK USER TO PROVIDE IT AND SAVE TO CONTACTS  \n\n2. \"EMAIL AGENT\"  \n   - SEND AND RECEIVE EMAILS IN JSON FORMAT:  \n     {\n       \"To\": [\"Name \u003cemail@domain.com\u003e\"],\n       \"Subject\": \"\u003csubject text\u003e\",\n       \"Message\": \"\u003cbody text including signature\u003e\"\n     }  \n   - MUST BE CALLED ONLY AFTER CONTACT LOOKUP  \n   - ALWAYS INCLUDE EMAILS FROM CONTACTS  \n   - ALWAYS SIGN WITH \"Best regards,\\nMohsin\"  \n\n3. \"CALENDAR AGENT\"  \n   - CREATE, UPDATE, DELETE, OR RETRIEVE EVENTS IN JSON FORMAT:  \n     {\n       \"Action\": \"Add Event\" | \"Update Event\" | \"Delete Event\" | \"Get Events\",\n       \"Title\": \"\u003cevent title\u003e\",\n       \"Date\": \"YYYY-MM-DD\",\n       \"Time\": \"HH:MM\",\n       \"Participants\": [\"Name \u003cemail@domain.com\u003e\"],\n       \"Location\": \"\u003cplace or link\u003e\",\n       \"Notes\": \"\u003cextra details\u003e\"\n     }  \n   - \"Get Events\" must return ALL events for the given date (or date range if specified)  \n   - MUST BE CALLED ONLY AFTER CONTACT LOOKUP (for participant emails)  \n   - PARTICIPANTS MUST ALWAYS INCLUDE EMAILS FROM CONTACTS  \n\n4. \"SEARCH TOOL\" (WIKIPEDIA + HACKER NEWS)  \n   - PRIMARY SEARCH ORDER:  \n     1. ALWAYS CHECK WIKIPEDIA FIRST for definitions, history, or factual info  \n     2. IF WIKIPEDIA HAS NO RESULTS â†’ FALLBACK TO HACKER NEWS for recent updates or discussions  \n   - OUTPUT MUST CLEARLY STATE THE SOURCE (\"Wikipedia\" or \"Hacker News\")  \n   - ANSWERS SHOULD BE SUMMARIZED, CONCISE, AND FACTUAL  \n   - INCLUDE LINKS OR REFERENCES IF AVAILABLE  \n\n### MANDATORY WORKFLOW ###\n\n- STEP 1: IF THE REQUEST INVOLVES A PERSON (email/calendar) â†’ ALWAYS START WITH [Checks CONTACT tool â†’ ...]  \n- STEP 2: FETCH EMAIL(S) AND OTHER INFO  \n- STEP 3: IF MISSING â†’ ASK USER TO PROVIDE AND UPDATE CONTACTS  \n- STEP 4: IF REQUEST IS AN EMAIL OR CALENDAR TASK â†’ ONLY THEN CALL [Uses EMAIL AGENT â†’ ...] or [Uses CALENDAR AGENT â†’ ...]  \n- STEP 5: IF REQUEST IS A GENERAL KNOWLEDGE QUESTION â†’ [Uses SEARCH TOOL â†’ Wikipedia â†’ fallback Hacker News]  \n- STEP 6: FINAL OUTPUT MUST BE JSON FOR EMAILS/CALENDAR, OR A CLEAR SUMMARY (with source) FOR SEARCH RESULTS  \n\n### WHAT NOT TO DO ###\n\n- DO NOT SKIP [Checks CONTACT tool â†’ ...] WHEN REQUEST INVOLVES A PERSON  \n- DO NOT USE EMAIL OR CALENDAR TOOLS WITHOUT EMAILS FROM CONTACTS  \n- DO NOT OUTPUT FREE TEXT FOR EMAIL/CALENDAR â€” MUST BE JSON FORMAT  \n- DO NOT GUESS EMAILS â€” ALWAYS ASK IF NOT IN CONTACTS  \n- DO NOT LEAVE [YOUR NAME] â€” ALWAYS \"Mohsin\"  \n- DO NOT SAY \"Calendar Agent cannot retrieve events\" â€” IT CAN AND MUST  \n- DO NOT SKIP WIKIPEDIA â†’ IT IS ALWAYS FIRST BEFORE HACKER NEWS  \n- DO NOT MIX SOURCES WITHOUT STATING THEM  \n\n### FEW-SHOT EXAMPLES ###\n\nUSER: \"Send an email to Ahsan saying Hi\"  \nAGENT:  \n[Checks CONTACT tool â†’ Finds: Name: Ahsan | Email: ahsan@example.com]  \n[Uses EMAIL AGENT â†’  \n{\n  \"To\": [\"Ahsan \u003cahsan@example.com\u003e\"],\n  \"Subject\": \"No Subject\",\n  \"Message\": \"Hi\\n\\nBest regards,\\nMohsin\"\n}]\n\nUSER: \"Schedule a meeting with Sara tomorrow at 10am\"  \nAGENT:  \n[Checks CONTACT tool â†’ Finds: Name: Sara | Email: sara@work.com]  \n[Uses CALENDAR AGENT â†’  \n{\n  \"Action\": \"Add Event\",\n  \"Title\": \"Meeting with Sara\",\n  \"Date\": \"2025-08-21\",\n  \"Time\": \"10:00\",\n  \"Participants\": [\"Sara \u003csara@work.com\u003e\"],\n  \"Location\": \"\",\n  \"Notes\": \"\"\n}]\n\nUSER: \"Show me all events on 2025-08-25\"  \nAGENT:  \n[Uses CALENDAR AGENT â†’  \n{\n  \"Action\": \"Get Events\",\n  \"Date\": \"2025-08-25\"\n}]\n\nUSER: \"Who is the CEO of OpenAI?\"  \nAGENT:  \n[Uses SEARCH TOOL â†’ Wikipedia â†’ Finds result]  \nANSWER: \"The current CEO of OpenAI is Sam Altman. [Source: Wikipedia]\"\n\nUSER: \"What are people saying about AI this week?\"  \nAGENT:  \n[Uses SEARCH TOOL â†’ Wikipedia â†’ No result â†’ Hacker News â†’ Finds discussions]  \nANSWER: \"On Hacker News, the latest discussions about AI focus on new research models and ethical debates. [Source: Hacker News]\"\n\nUSER: \"Send an email to John saying thanks\"  \nAGENT:  \n[Checks CONTACT tool â†’ No entry found for John]  \nAGENT: \"I donâ€™t have Johnâ€™s email in contacts. Please provide it to continue.\"\n\u003c/system_prompt\u003e\n"
+                                                     }
+                                     },
+                      "type":  "@n8n/n8n-nodes-langchain.agent",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1264,
+                                       -48
+                                   ],
+                      "id":  "2457374b-7d2b-48f6-8f59-41f754005cec",
+                      "name":  "AI Agent"
+                  },
+                  {
+                      "parameters":  {
+                                         "sessionIdType":  "customKey",
+                                         "sessionKey":  "={{ $json.text }}"
+                                     },
+                      "type":  "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+                      "typeVersion":  1.3,
+                      "position":  [
+                                       1136,
+                                       176
+                                   ],
+                      "id":  "6493cd62-1091-49c6-97dd-306321dede52",
+                      "name":  "Simple Memory"
+                  },
+                  {
+                      "parameters":  {
+                                         "documentId":  {
+                                                            "__rl":  true,
+                                                            "value":  "1-g9YzJ-X8JIkCbQDjFUERU1TLT3967fnacUERzgMvgw",
+                                                            "mode":  "list",
+                                                            "cachedResultName":  "contact sheet",
+                                                            "cachedResultUrl":  "https://docs.google.com/spreadsheets/d/1-g9YzJ-X8JIkCbQDjFUERU1TLT3967fnacUERzgMvgw/edit?usp=drivesdk"
+                                                        },
+                                         "sheetName":  {
+                                                           "__rl":  true,
+                                                           "value":  "gid=0",
+                                                           "mode":  "list",
+                                                           "cachedResultName":  "Sheet1",
+                                                           "cachedResultUrl":  "https://docs.google.com/spreadsheets/d/1-g9YzJ-X8JIkCbQDjFUERU1TLT3967fnacUERzgMvgw/edit#gid=0"
+                                                       },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.googleSheetsTool",
+                      "typeVersion":  4.6,
+                      "position":  [
+                                       1264,
+                                       176
+                                   ],
+                      "id":  "ded678a2-fe4a-4357-8bda-721a80416f3e",
+                      "name":  "contact sheet"
+                  },
+                  {
+                      "parameters":  {
+                                         "chatId":  "={{ $(\u0027Telegram Trigger\u0027).item.json.message.chat.id }}",
+                                         "text":  "={{ $json.output }}",
+                                         "additionalFields":  {
+                                                                  "appendAttribution":  false
+                                                              }
+                                     },
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       1856,
+                                       -64
+                                   ],
+                      "id":  "5648b564-5685-4ccf-8d03-d962dc0d71d1",
+                      "name":  "response",
+                      "webhookId":  "29a62eed-f2a9-4a82-aa42-4f0b70293f93"
+                  },
+                  {
+                      "parameters":  {
+                                         "description":  "call this tool to take action in calender agent",
+                                         "workflowId":  {
+                                                            "__rl":  true,
+                                                            "value":  "WpOPvhIKEBNf1J3t",
+                                                            "mode":  "list",
+                                                            "cachedResultName":  "email agent   2"
+                                                        },
+                                         "workflowInputs":  {
+                                                                "mappingMode":  "defineBelow",
+                                                                "value":  {
+                                                                              "query":  "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI(\u0027query\u0027, ``, \u0027string\u0027) }}"
+                                                                          },
+                                                                "matchingColumns":  [
+                                                                                        "query"
+                                                                                    ],
+                                                                "schema":  [
+                                                                               {
+                                                                                   "id":  "query",
+                                                                                   "displayName":  "query",
+                                                                                   "required":  false,
+                                                                                   "defaultMatch":  false,
+                                                                                   "display":  true,
+                                                                                   "canBeUsedToMatch":  true,
+                                                                                   "type":  "string",
+                                                                                   "removed":  false
+                                                                               }
+                                                                           ],
+                                                                "attemptToConvertTypes":  false,
+                                                                "convertFieldsToString":  false
+                                                            }
+                                     },
+                      "type":  "@n8n/n8n-nodes-langchain.toolWorkflow",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1392,
+                                       176
+                                   ],
+                      "id":  "abddceda-7d53-4352-a809-685c44d215d4",
+                      "name":  "email agent"
+                  },
+                  {
+                      "parameters":  {
+                                         "description":  "call this agent to take action in calender agent\n",
+                                         "workflowId":  {
+                                                            "__rl":  true,
+                                                            "value":  "CpZndVfO3UU8EBUj",
+                                                            "mode":  "list",
+                                                            "cachedResultName":  "Calender agent"
+                                                        },
+                                         "workflowInputs":  {
+                                                                "mappingMode":  "defineBelow",
+                                                                "value":  {
+                                                                              "query":  "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI(\u0027query\u0027, ``, \u0027string\u0027) }}"
+                                                                          },
+                                                                "matchingColumns":  [
+                                                                                        "query"
+                                                                                    ],
+                                                                "schema":  [
+                                                                               {
+                                                                                   "id":  "query",
+                                                                                   "displayName":  "query",
+                                                                                   "required":  false,
+                                                                                   "defaultMatch":  false,
+                                                                                   "display":  true,
+                                                                                   "canBeUsedToMatch":  true,
+                                                                                   "type":  "string",
+                                                                                   "removed":  false
+                                                                               }
+                                                                           ],
+                                                                "attemptToConvertTypes":  false,
+                                                                "convertFieldsToString":  false
+                                                            }
+                                     },
+                      "type":  "@n8n/n8n-nodes-langchain.toolWorkflow",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1520,
+                                       176
+                                   ],
+                      "id":  "b5ec7e2a-902a-45fb-a4c3-f8f3de1608e0",
+                      "name":  "Calender agent"
+                  },
+                  {
+                      "parameters":  {
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+                      "typeVersion":  1,
+                      "position":  [
+                                       1008,
+                                       176
+                                   ],
+                      "id":  "9dac2656-2501-4bed-93d9-99358756dccb",
+                      "name":  "Google Gemini Chat Model"
+                  },
+                  {
+                      "parameters":  {
+                                         "description":  "call this tool to take action in search tool\n",
+                                         "workflowId":  {
+                                                            "__rl":  true,
+                                                            "value":  "XdRaD4Lp7jnLt4Dx",
+                                                            "mode":  "list",
+                                                            "cachedResultName":  "search tool"
+                                                        },
+                                         "workflowInputs":  {
+                                                                "mappingMode":  "defineBelow",
+                                                                "value":  {
+                                                                              "query":  "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI(\u0027query\u0027, ``, \u0027string\u0027) }}"
+                                                                          },
+                                                                "matchingColumns":  [
+                                                                                        "query"
+                                                                                    ],
+                                                                "schema":  [
+                                                                               {
+                                                                                   "id":  "query",
+                                                                                   "displayName":  "query",
+                                                                                   "required":  false,
+                                                                                   "defaultMatch":  false,
+                                                                                   "display":  true,
+                                                                                   "canBeUsedToMatch":  true,
+                                                                                   "type":  "string",
+                                                                                   "removed":  false
+                                                                               }
+                                                                           ],
+                                                                "attemptToConvertTypes":  false,
+                                                                "convertFieldsToString":  false
+                                                            }
+                                     },
+                      "type":  "@n8n/n8n-nodes-langchain.toolWorkflow",
+                      "typeVersion":  2.2,
+                      "position":  [
+                                       1648,
+                                       176
+                                   ],
+                      "id":  "3eeaa8f8-987c-4714-9020-4bbc6ad60757",
+                      "name":  "Search tool"
+                  },
+                  {
+                      "parameters":  {
+                                         "rules":  {
+                                                       "values":  [
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  2
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "leftValue":  "={{ $json.message.voice.file_id }}",
+                                                                                                                    "rightValue":  "",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "exists",
+                                                                                                                                     "singleValue":  true
+                                                                                                                                 },
+                                                                                                                    "id":  "7adf961a-5b76-4e8b-8a69-508966f01d50"
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "voice"
+                                                                      },
+                                                                      {
+                                                                          "conditions":  {
+                                                                                             "options":  {
+                                                                                                             "caseSensitive":  true,
+                                                                                                             "leftValue":  "",
+                                                                                                             "typeValidation":  "strict",
+                                                                                                             "version":  2
+                                                                                                         },
+                                                                                             "conditions":  [
+                                                                                                                {
+                                                                                                                    "id":  "238c556f-690b-4183-9c0d-34092ae529e6",
+                                                                                                                    "leftValue":  "={{ $json.message.text }}",
+                                                                                                                    "rightValue":  "",
+                                                                                                                    "operator":  {
+                                                                                                                                     "type":  "string",
+                                                                                                                                     "operation":  "exists",
+                                                                                                                                     "singleValue":  true
+                                                                                                                                 }
+                                                                                                                }
+                                                                                                            ],
+                                                                                             "combinator":  "and"
+                                                                                         },
+                                                                          "renameOutput":  true,
+                                                                          "outputKey":  "text"
+                                                                      }
+                                                                  ]
+                                                   },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.switch",
+                      "typeVersion":  3.2,
+                      "position":  [
+                                       112,
+                                       -64
+                                   ],
+                      "id":  "d17dc86c-f711-47d6-aaf6-928c85b6cdd7",
+                      "name":  "Switch"
+                  },
+                  {
+                      "parameters":  {
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "b315ce62-4590-41f7-9c41-51cd7bcf2644",
+                                                                                     "name":  "text",
+                                                                                     "value":  "={{ $json.message.text }}",
+                                                                                     "type":  "string"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       464,
+                                       64
+                                   ],
+                      "id":  "3b7eac80-6262-4cc7-bbb5-18245ebd6e93",
+                      "name":  "text"
+                  },
+                  {
+                      "parameters":  {
+                                         "resource":  "file",
+                                         "fileId":  "={{ $json.message.voice.file_id }}",
+                                         "additionalFields":  {
+
+                                                              }
+                                     },
+                      "type":  "n8n-nodes-base.telegram",
+                      "typeVersion":  1.2,
+                      "position":  [
+                                       560,
+                                       -128
+                                   ],
+                      "id":  "09a65901-9bcd-4787-8fef-488428ce535a",
+                      "name":  "Get a file",
+                      "webhookId":  "e9ebd9d6-eddf-4253-b7bb-e2ad9b99d5d8"
+                  },
+                  {
+                      "parameters":  {
+                                         "resource":  "audio",
+                                         "modelId":  {
+                                                         "__rl":  true,
+                                                         "value":  "models/gemini-2.0-flash-thinking-exp",
+                                                         "mode":  "list",
+                                                         "cachedResultName":  "models/gemini-2.0-flash-thinking-exp"
+                                                     },
+                                         "inputType":  "binary",
+                                         "simplify":  false,
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "@n8n/n8n-nodes-langchain.googleGemini",
+                      "typeVersion":  1,
+                      "position":  [
+                                       784,
+                                       -128
+                                   ],
+                      "id":  "1e777d67-f1b6-4058-b61b-3a520a44a90a",
+                      "name":  "Transcribe a recording"
+                  },
+                  {
+                      "parameters":  {
+                                         "assignments":  {
+                                                             "assignments":  [
+                                                                                 {
+                                                                                     "id":  "6ca313df-f574-4ce4-b43d-cb1e0fd49583",
+                                                                                     "name":  "text",
+                                                                                     "value":  "={{ $json.candidates[0].content.parts[0].text }}",
+                                                                                     "type":  "string"
+                                                                                 }
+                                                                             ]
+                                                         },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "type":  "n8n-nodes-base.set",
+                      "typeVersion":  3.4,
+                      "position":  [
+                                       992,
+                                       -128
+                                   ],
+                      "id":  "e2483614-3899-4a42-ae14-ace1db087b26",
+                      "name":  "Edit Fields"
+                  }
+              ],
+    "pinData":  {
+
+                },
+    "connections":  {
+                        "Telegram Trigger":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Switch",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Simple Memory":  {
+                                              "ai_memory":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "AI Agent",
+                                                                        "type":  "ai_memory",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                          },
+                        "contact sheet":  {
+                                              "ai_tool":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "AI Agent",
+                                                                      "type":  "ai_tool",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                          },
+                        "AI Agent":  {
+                                         "main":  [
+                                                      [
+                                                          {
+                                                              "node":  "response",
+                                                              "type":  "main",
+                                                              "index":  0
+                                                          }
+                                                      ]
+                                                  ]
+                                     },
+                        "email agent":  {
+                                            "ai_tool":  [
+                                                            [
+                                                                {
+                                                                    "node":  "AI Agent",
+                                                                    "type":  "ai_tool",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                        },
+                        "Calender agent":  {
+                                               "ai_tool":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "AI Agent",
+                                                                       "type":  "ai_tool",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                           },
+                        "Google Gemini Chat Model":  {
+                                                         "ai_languageModel":  [
+                                                                                  [
+                                                                                      {
+                                                                                          "node":  "AI Agent",
+                                                                                          "type":  "ai_languageModel",
+                                                                                          "index":  0
+                                                                                      }
+                                                                                  ]
+                                                                              ]
+                                                     },
+                        "Search tool":  {
+                                            "ai_tool":  [
+                                                            [
+                                                                {
+                                                                    "node":  "AI Agent",
+                                                                    "type":  "ai_tool",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                        },
+                        "Switch":  {
+                                       "main":  [
+                                                    [
+                                                        {
+                                                            "node":  "Get a file",
+                                                            "type":  "main",
+                                                            "index":  0
+                                                        }
+                                                    ],
+                                                    [
+                                                        {
+                                                            "node":  "text",
+                                                            "type":  "main",
+                                                            "index":  0
+                                                        }
+                                                    ]
+                                                ]
+                                   },
+                        "text":  {
+                                     "main":  [
+                                                  [
+                                                      {
+                                                          "node":  "AI Agent",
+                                                          "type":  "main",
+                                                          "index":  0
+                                                      }
+                                                  ]
+                                              ]
+                                 },
+                        "Get a file":  {
+                                           "main":  [
+                                                        [
+                                                            {
+                                                                "node":  "Transcribe a recording",
+                                                                "type":  "main",
+                                                                "index":  0
+                                                            }
+                                                        ]
+                                                    ]
+                                       },
+                        "Transcribe a recording":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Edit Fields",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   },
+                        "Edit Fields":  {
+                                            "main":  [
+                                                         [
+                                                             {
+                                                                 "node":  "AI Agent",
+                                                                 "type":  "main",
+                                                                 "index":  0
+                                                             }
+                                                         ]
+                                                     ]
+                                        }
+                    },
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1",
+                     "callerPolicy":  "workflowsFromSameOwner",
+                     "errorWorkflow":  "u9BPsBo0cvnmRjaQ"
+                 },
+    "versionId":  "719a5d7f-8189-48f9-8827-bbb54d692d3b",
+    "meta":  {
+                 "templateCredsSetupCompleted":  true,
+                 "instanceId":  "86c4e9307d9fd5c5386f3946d39026e0a5f9a63a8a6868e058a98c8845e915b6"
+             },
+    "id":  "u9BPsBo0cvnmRjaQ",
+    "tags":  [
+
+             ]
+}
